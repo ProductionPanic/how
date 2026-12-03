@@ -24,6 +24,10 @@ Or with Go:
 go install github.com/ProductionPanic/how/cmd/how@latest
 ```
 
+On Windows, download the zip for your architecture from the
+[latest release](https://github.com/ProductionPanic/how/releases/latest), unpack
+it and put `how.exe` in a folder on your `PATH` (or use `go install` above).
+
 Needs [Ollama](https://ollama.com/download) (`brew install ollama`). If it is
 installed but not running, `how` offers to start it (the Ollama app on macOS,
 otherwise `ollama serve` in the background, logging to `~/Library/Caches/how/ollama-serve.log`
@@ -32,12 +36,18 @@ on macOS). In the model manager, press `s` to start it.
 Config lives in
 `~/.config/how/config.json` (`model`, optional `host`; `$OLLAMA_HOST` is also respected).
 
+Suggestions are written for the shell you run `how` from, and run in it:
+`$SHELL` on macOS and Linux; on Windows PowerShell (`pwsh` or Windows
+PowerShell) or `cmd`, found from the parent process. Set `HOW_SHELL` (e.g.
+`pwsh`, `powershell`, `cmd`, `bash`) to override it.
+
 Tip: zsh treats `?` as a glob, so quote questions that end in one: `how "what's my ip?"`.
 
 ## Comparing models
 
 `cmd/how-eval` asks a fixed set of questions (including follow-up chains) and
-checks the commands each model suggests. It needs Ollama running.
+checks the commands each model suggests. It needs Ollama running, and its
+checks expect POSIX commands, so run it from a POSIX shell (or with `HOW_SHELL=bash`).
 
 ```sh
 go run ./cmd/how-eval                              # every installed model

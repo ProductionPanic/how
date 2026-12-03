@@ -3,6 +3,8 @@ package suggest
 import (
 	"regexp"
 	"strings"
+
+	"github.com/ProductionPanic/how/internal/shell"
 )
 
 var placeholderRe = regexp.MustCompile(`<[a-zA-Z][\w-]*>`)
@@ -60,36 +62,62 @@ func Fill(command string, values map[string]string) string {
 // characters that are special inside those quotes are escaped.
 func quoteIn(command string, start, end int, v string) string {
 	if start > 0 && end < len(command) {
-		switch q := command[start-1]; {
-		case q == '\'' && command[end] == '\'':
-			return strings.ReplaceAll(v, "'", `'\''`)
-		case q == '"' && command[end] == '"':
-			r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`")
-			return r.Replace(v)
+		q := command[start-1]
+		if q == command[end] {
+			switch {
+			case q == '\'' && sh.IsPowerShell():
+				return strings.ReplaceAll(v, "'", "''")
+			case q == '\'' && sh.Kind == shell.POSIX:
+				return strings.ReplaceAll(v, "'", `'\''`)
+			case q == '"' && sh.IsPowerShell():
+				return strings.NewReplacer("`", "``", `"`, "`\"", "$", "`$").Replace(v)
+			case q == '"' && sh.Kind == shell.Cmd:
+				return strings.ReplaceAll(v, `"`, `""`)
+			case q == '"':
+				return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`").Replace(v)
+			}
 		}
 	}
 	return Quote(v)
 }
 
-// Quote returns v as a single shell word. Values made only of safe
-// characters are left alone, so "app.log" stays readable; anything else is
-// wrapped in single quotes.
+// Quote returns v as a single word for the user's shell. Values made only
+// of safe characters are left alone, so "app.log" stays readable; anything
+// else is wrapped in single quotes (double quotes for cmd.exe).
 func Quote(v string) string {
-	if v == "" {
-		return "''"
-	}
-	safe := true
-	for i, r := range v {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
-		case strings.ContainsRune("_-./:=,+@%", r):
-		case r == '~' && i == 0: // keep ~ expanding to the home directory
-		default:
-			safe = false
+	switch {
+	case sh.IsPowerShell():
+		if safeWord(v, `_-./:\=+%`) {
+			return v
 		}
+		return "'" + strings.ReplaceAll(v, "'", "''") + "'"
+	case sh.Kind == shell.Cmd:
+		if safeWord(v, `_-./:\=,+@`) {
+			return v
+		}
+		return `"` + strings.ReplaceAll(v, `"`, `""`) + `"`
 	}
-	if safe {
+	if safeWord(v, "_-./:=,+@%") {
 		return v
 	}
 	return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
+}
+
+// safeWord reports whether v is non-empty and made only of letters,
+// digits and the characters in extra, with an optional leading ~ so it
+// still expands to the home directory.
+func safeWord(v, extra string) bool {
+	if v == "" {
+		return false
+	}
+	for i, r := range v {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case strings.ContainsRune(extra, r):
+		case r == '~' && i == 0:
+		default:
+			return false
+		}
+	}
+	return true
 }

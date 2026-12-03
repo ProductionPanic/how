@@ -19,6 +19,7 @@ import (
 	"github.com/ProductionPanic/how/internal/config"
 	"github.com/ProductionPanic/how/internal/ollama"
 	"github.com/ProductionPanic/how/internal/server"
+	"github.com/ProductionPanic/how/internal/shell"
 	"github.com/ProductionPanic/how/internal/suggest"
 	"github.com/ProductionPanic/how/internal/ui"
 )
@@ -216,11 +217,7 @@ func confirm(question string) bool {
 
 // execute runs the command in the user's shell with the terminal attached.
 func execute(command string) error {
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = "/bin/sh"
-	}
-	c := exec.Command(shell, "-c", command)
+	c := shell.Current().Command(command)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := c.Run(); err != nil {
 		var exit *exec.ExitError

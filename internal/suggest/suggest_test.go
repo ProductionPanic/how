@@ -12,7 +12,7 @@ func TestMessagesWithHistory(t *testing.T) {
 	if msgs[0].Role != "system" {
 		t.Fatalf("first message should be the system prompt, got %q", msgs[0].Role)
 	}
-	tail := msgs[1+len(examples):]
+	tail := msgs[1+len(examples()):]
 	want := []struct{ role, content string }{
 		{"user", "export this wordpress db"},
 		{"assistant", `{"command":"mysqldump -u <user> -p <database> > dump.sql","explanation":"Dumps the database.","dangerous":false}`},
@@ -32,7 +32,7 @@ func TestMessagesWithHistory(t *testing.T) {
 
 func TestMessagesWithoutHistory(t *testing.T) {
 	msgs := messages(nil, "list files")
-	if len(msgs) != 1+len(examples)+1 {
+	if len(msgs) != 1+len(examples())+1 {
 		t.Fatalf("got %d messages", len(msgs))
 	}
 	if last := msgs[len(msgs)-1]; last.Role != "user" || last.Content != "list files" {
